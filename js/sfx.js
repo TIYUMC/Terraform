@@ -1,7 +1,7 @@
 /**
- * sfx.js — Cozy Farm SFX 播放器（纯播放器；音频数据在 assets.js 的 ASSETS.audio 段，50 键 dataURI base64）
- * 键名 = Cozy 包内文件名去 .wav（kebab 原名，作废 0.9.7 的 sfx_* 自定义键）。
- * 加载顺序 = assets.js 之后（读 ASSETS.audio）、ui-events.js 之前（挂点用 window.SFX）。
+ * sfx.js — Cozy Farm SFX 播放器（纯播放器；音频数据在 js/assets-audio.js，动态注入，非启动链）
+ * SFX 50 键 + BGM 7 键 OGG base64。加载顺序 = assets.js 之后、ui-events.js 之前（挂点用 window.SFX）。
+ * 音频表由本文件按需注入（_ensureAudio）：init 只解码 SFX，BGM 首次 playBgm 才解（懒解码）。
  * 池化 ≤4 并发（连点收割不爆音）、首次手势解锁 AudioContext、localStorage stardew_sfx 静音位。
  * audio 不入 registry（registry 是图片表、preload 走 new Image，塞 audio 会被 Image 解码失败）。
  */
@@ -25,21 +25,59 @@ const SFX = {
     for (let i = 0; i < bytes.length; i++) arr[i] = bytes.charCodeAt(i);
     return arr.buffer.slice(0);  // slice 防 buffer 复用
   },
-  async init() {
+  // 内存瘦身：解码结果统一降为 单声道 22050Hz Float32（原 buffer 直接丢给 GC）。
+  // BGM 7 段 44.1/48kHz 立体声全解 ≈ 280MB → ≈70MB；SFX ≈15MB → ≈4MB（背景乐/短音效听感足够）。
+  _ds(buf) {
     const c = this._ac();
-    if (!c || !ASSETS.audio) return;
-    for (const k of Object.keys(ASSETS.audio)) {
-      const v = ASSETS.audio[k];
-      if (typeof v !== 'string' || !v) continue;
-      this.buffers[k] = await c.decodeAudioData(this._decode(v));
+    const out = c.createBuffer(1, Math.max(1, Math.ceil(buf.duration * 22050)), 22050);
+    const data = out.getChannelData(0);
+    if (buf.numberOfChannels >= 2) {
+      const a = buf.getChannelData(0), b = buf.getChannelData(1);
+      for (let i = 0; i < data.length; i++) { const j = Math.min(a.length - 1, Math.round(i * buf.sampleRate / 22050)); data[i] = (a[j] + b[j]) * 0.5; }
+    } else {
+      const a = buf.getChannelData(0);
+      for (let i = 0; i < data.length; i++) { const j = Math.min(a.length - 1, Math.round(i * buf.sampleRate / 22050)); data[i] = a[j]; }
     }
-    if (ASSETS.bgm) for (const k of Object.keys(ASSETS.bgm)) {
-      const v = ASSETS.bgm[k];
+    return out;
+  },
+  _ensureAudio() {
+    // 动态注入 js/assets-audio.js（index.html 不引，启动链瘦身；键值挂全局 __ASSETS_AUDIO）
+    if (window.__ASSETS_AUDIO) return Promise.resolve();
+    return new Promise((resolve, reject) => {
+      const s = document.createElement('script');
+      s.src = 'js/assets-audio.js?v=0.10.54';
+      s.onload = () => resolve(window.__ASSETS_AUDIO);
+      s.onerror = () => reject(new Error('assets-audio.js load failed'));
+      document.head.appendChild(s);
+    });
+  },
+  async init() {
+    // 只解 SFX（0.9MB）；BGM（8.5MB）不进首屏，首次 playBgm* 才解（_ensureBgm 懒解码）
+    const c = this._ac();
+    await this._ensureAudio();
+    const T = window.__ASSETS_AUDIO;
+    if (!c || !T) return;
+    for (const k of Object.keys(T.audio)) {
+      const v = T.audio[k];
       if (typeof v !== 'string' || !v) continue;
-      this.bgmBufs[k] = await c.decodeAudioData(this._decode(v));
+      this.buffers[k] = this._ds(await c.decodeAudioData(this._decode(v)));
     }
     this.bgm.muted = localStorage.getItem('stardew_bgm') === 'off';
     this.muted = localStorage.getItem('stardew_sfx') === 'off';
+  },
+  _ensureBgm() {
+    // BGM 懒解码：首次调用注入音频表并解 7 段，之后复用 this.bgmBufs（空对象即未解）
+    if (Object.keys(this.bgmBufs).length) return Promise.resolve();
+    return this._ensureAudio().then(() => {
+      if (Object.keys(this.bgmBufs).length) return;
+      const c = this._ac(), T = window.__ASSETS_AUDIO;
+      if (!c || !T || !T.bgm) return;
+      return Promise.all(Object.keys(T.bgm).map(k =>
+        (typeof T.bgm[k] === 'string' && T.bgm[k])
+          ? c.decodeAudioData(this._decode(T.bgm[k])).then(b => { this.bgmBufs[k] = this._ds(b); })
+          : Promise.resolve()
+      ));
+    });
   },
   unlock() {
     const c = this._ac();
@@ -70,8 +108,9 @@ const SFX = {
     this.muted = !!m;
     localStorage.setItem('stardew_sfx', m ? 'off' : 'on');
   },
-  playBgm(key) {
+  async playBgm(key) {
     if (this.bgm.muted || this.bgm.src) return;
+    await this._ensureBgm().catch(() => {});
     const c = this._ac(), buf = this.bgmBufs[key];
     if (!c || !buf) return;
     const s = c.createBufferSource(); s.buffer = buf; s.loop = true;
@@ -82,8 +121,9 @@ const SFX = {
     this.bgm.src = s; this.bgm.gain = g; this.bgm.scene = key;
     s.start();
   },
-  playBgmRandom(keys) {
+  async playBgmRandom(keys) {
     if (this.bgm.muted || this.bgm.src) return;
+    await this._ensureBgm().catch(() => {});
     const valid = (Array.isArray(keys) ? keys : []).filter(k => this.bgmBufs[k]);
     if (!valid.length) return;
     const c = this._ac();

@@ -90,11 +90,20 @@ Object.assign(UI, {
     // 树场：树冠高 cs*1.5，向上溢出约 1.5 格到上两行，需同步失效以上两行，
     // 否则旧草色/树会从树冠上方残留形成绿方块闪屏。
     if (this.scene === "treeFarm") {
-      if (row > 0) {
-        this._farmCacheDirty.add((row - 1) + "," + col);
-      }
-      if (row > 1) {
-        this._farmCacheDirty.add((row - 2) + "," + col);
+      // 树冠/树荫溢出区（cs=48，crownSize 最大档 79）：竖直 (r-1..r)、水平 (c-1..c+1) = 2×3。
+      // 树像素同时烘在两张缓存：farmCache（_renderTreeFarmScene 静态层）+ vegCache（_buildVegCache 第二遍 _drawTreeEntity）；
+      // 增量路 _renderCell / _renderVegCell 树场分支都只画草、不画树 → 两张缓存的溢出格都必须清。
+      // 只清同列或只清 farmCache 会漏「树冠顶溢入 r-1 行 + 左右 c±1 列」的边缘像素 = 砍完树「上面一圈叶子」残留，
+      // 且要等全量 _buildVegCache 才消。0.10.15 误把 veg 脏表加同列两行（形状不对）、0.10.16 只修 farmCache 均不彻底，
+      // 0.10.17 双缓存同 2×3 收口。
+      for (let dr = -1; dr <= 0; dr++) {
+        for (let dc = -1; dc <= 1; dc++) {
+          const rr = row + dr, cc = col + dc;
+          if (rr >= 0 && cc >= 0 && cc < DATA.FARM.COLS) {
+            this._farmCacheDirty.add(rr + "," + cc);
+            this._vegCacheDirty.add(rr + "," + cc);
+          }
+        }
       }
     }
     // 任何格子操作都可能改变植被状态，无条件失效 vegCache
@@ -482,6 +491,8 @@ Object.assign(UI, {
       this._transition = null;
 
       this._grassShakes = [];                                // 切场时清空旧场草颤，避免残留到新场（坐标被套用到新场草地）
+      this._cellShakes = [];                                  // 切场清空旧场方块晃动，避免残留到新场
+      this._stopCellTrickle();                                  // 切场停滴落，防旧场坐标滴到新场
 
       this._fallingLeaves = [];                              // 切场时清空落叶，避免跨场景残留
 

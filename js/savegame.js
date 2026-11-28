@@ -219,6 +219,9 @@ const SaveGame = {
         bare: TreeFarm?.bare ?? null,
         dirt: TreeFarm?.dirt ?? null,
       },
+      snow: {
+        ground: (typeof UI !== 'undefined' && Array.isArray(UI._snowGround)) ? UI._snowGround : null,
+      },
     };
   },
 
@@ -227,21 +230,38 @@ const SaveGame = {
     const e = data.engine || {};
     const f = data.farm || {};
     const tf = data.treefarm || {};
+    const sn = data.snow || {};
 
     // Engine
     if (Engine) {
-      Engine.year       = e.year       ?? 1;
-      Engine.season     = e.season     ?? 0;
-      Engine.day        = e.day        ?? 1;
-      Engine.hour       = e.hour       ?? DATA.START_HOUR;
-      Engine.minute     = e.minute     ?? 0;
+      // 0.10.68 H1+L2：损坏值 season=7/hour=30 原样写入会显「undefinedX日」且草衰表越界，先把 season 归一 [0,3]；
+      // 午夜自动存档旧走 onDayEnd（nextDay 重置前）→ 存档恒落哨兵 hour=24，读档不归一下 tick 再触发一次 _endDay 白跳一天
+      // （季末存档还会跳一季）。现归一到 START_HOUR，且若确为日末则手动 carry 进下一天（season/year 级联）。
+      let _season = Number.isInteger(e.season) ? e.season : 0;
+      _season = ((_season % 4) + 4) % 4;
+      let _day   = Number.isInteger(e.day)   ? e.day   : 1;
+      let _year  = Number.isInteger(e.year)  ? e.year  : 1;
+      let _hour  = Number.isInteger(e.hour)  ? e.hour  : DATA.START_HOUR;
+      if (_hour >= DATA.END_HOUR) {
+        _hour = DATA.START_HOUR;
+        _day += 1;
+        let _s = _season;
+        while (_day > DATA.DAYS_PER_SEASON) { _day = 1; _s += 1; if (_s >= 4) { _s = 0; _year += 1; } }
+        _season = _s;
+      }
+      Engine.year   = _year;
+      Engine.season = _season;
+      Engine.day    = _day;
+      Engine.hour   = _hour;
+      Engine.minute = Number.isInteger(e.minute) ? Math.min(59, Math.max(0, e.minute)) : 0;
       Engine.running    = true;
       Engine.paused     = false;
     }
 
     // Player — 不恢复 invSlots（由 _rebuildInvSlots 从聚合重建）
     if (Player) {
-      Player.stamina    = p.stamina   ?? 20;
+      // 0.10.68 L2：体力损坏值（999/NaN）夹到 [0, maxStamina]，防 _updateHUD 显越界百分比
+      Player.stamina    = Number.isFinite(p.stamina) ? Math.min(Player.maxStamina, Math.max(0, p.stamina)) : 20;
       Player.money      = p.money     ?? 0;
       Player.inventory  = p.inventory ?? {};
       Player.seeds      = p.seeds     ?? {};
@@ -259,11 +279,12 @@ const SaveGame = {
 
     // Farm
     if (Farm && f.grid) {
-      Farm.grid    = f.grid;
       // B3：旧档可能缺 flowers/grass/bare/dirt 字段、或存成 1D/行数不对的残形 → 按 init 形状重建 2D 矩阵，
       // 次日 grassStep/flowerStep 逐格访问才不会 Cannot read properties of undefined。
       const _fb2d = (rows, cols, v) => { const m = []; for (let r = 0; r < rows; r++) { m.push(new Array(cols).fill(v)); } return m; };
       const _ok2d = (m, rows) => Array.isArray(m) && Array.isArray(m[0]) && m.length === rows && m.every(row => row.length === Farm.COLS);
+      // 0.10.68 M2：主表 grid 之前裸赋值，残形（1D/行宽不对）直进 nextDay 逐格崩；同样套 _ok2d，cell 内容是 null 或 {crop...}，兜底 null
+      Farm.grid    = _ok2d(f.grid, Farm.ROWS) ? f.grid : _fb2d(Farm.ROWS, Farm.COLS, null);
       Farm.grass   = _ok2d(f.grass,   Farm.ROWS) ? f.grass   : _fb2d(Farm.ROWS, Farm.COLS, 0);
       Farm.bare    = _ok2d(f.bare,    Farm.ROWS) ? f.bare    : _fb2d(Farm.ROWS, Farm.COLS, false);
       Farm.dirt    = _ok2d(f.dirt,    Farm.ROWS) ? f.dirt    : _fb2d(Farm.ROWS, Farm.COLS, false);
@@ -272,13 +293,21 @@ const SaveGame = {
 
     // TreeFarm
     if (TreeFarm && tf.trees) {
-      TreeFarm.trees   = tf.trees;
       const _tb2d = (rows, cols, v) => { const m = []; for (let r = 0; r < rows; r++) { m.push(new Array(cols).fill(v)); } return m; };
       const _tok2d = (m) => Array.isArray(m) && Array.isArray(m[0]) && m.length === TreeFarm.ROWS && m.every(row => row.length === TreeFarm.COLS);
+      // 0.10.68 M2：主表 trees 之前裸赋值，残形直进 nextDay 的 trees[r][c] 崩；套 _tok2d + 逐格兜底（cell 是 null 或 {stage,days}）
+      TreeFarm.trees   = _tok2d(tf.trees) ? tf.trees.map(row => row.map(t => (t && t.stage ? t : null))) : _tb2d(TreeFarm.ROWS, TreeFarm.COLS, null);
       TreeFarm.rooted  = _tok2d(tf.rooted) ? tf.rooted : _tb2d(TreeFarm.ROWS, TreeFarm.COLS, false);
       TreeFarm.grass   = _tok2d(tf.grass)  ? tf.grass  : _tb2d(TreeFarm.ROWS, TreeFarm.COLS, 0);
       TreeFarm.bare    = _tok2d(tf.bare)   ? tf.bare   : _tb2d(TreeFarm.ROWS, TreeFarm.COLS, false);
       TreeFarm.dirt    = _tok2d(tf.dirt)   ? tf.dirt   : _tb2d(TreeFarm.ROWS, TreeFarm.COLS, false);
+    }
+
+    // 地面积雪(0.10.29)：老档无 snow 块或形状不对 → 不覆盖运行时现值（ui-snow.js L285 守卫「!this._snowGround 才建空表」，恢复的非空数组不会被清掉）
+    if (typeof UI !== 'undefined' && Array.isArray(sn.ground)) {
+      UI._snowGround = sn.ground;
+      UI._snowTotal = sn.ground.length;
+      UI._vegSnowTotal = -1;
     }
 
     // 清缓存，确保地图按新季节重新渲染

@@ -45,6 +45,8 @@ const Quest = {
   reset() {
     this.stats = {};
     if (typeof Player !== 'undefined') Player.questsDone = {};
+    // 0.10.68 M3：调试快照键跨局残留——上一局「一键全完成」的快照若不清，读档/开新局后误取消勾会回退到旧进度；随开局清进度一并清
+    try { localStorage.removeItem('stardew_quest_snap'); } catch (e) {}
   },
 
   /**
@@ -131,7 +133,13 @@ const Quest = {
     let snap = null;
     try { snap = localStorage.getItem('stardew_quest_snap'); } catch (e) {}
     if (!snap) { this._debugSnapshot = null; return false; }
-    const prev = JSON.parse(snap);
+    // 0.10.68 M3：写入有 try/catch、读取没有——损坏 JSON 会让取消勾选 handler 崩；解析失败则清键早退
+    let prev;
+    try { prev = JSON.parse(snap); } catch (e) {
+      try { localStorage.removeItem('stardew_quest_snap'); } catch (e2) {}
+      this._debugSnapshot = null;
+      return false;
+    }
     if (typeof Player !== 'undefined') Player.questsDone = prev;
     this._debugSnapshot = prev;
     try { localStorage.removeItem('stardew_quest_snap'); } catch (e) {}

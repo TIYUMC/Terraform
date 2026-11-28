@@ -522,10 +522,11 @@ UI._invReturnHeld = function() {
 };
 
 /** 应用当前快捷栏选中格：装备其工具/种子 + 重绘高亮 + 提示 */
-UI._invApplyHotbarSel = function() {
+UI._invApplyHotbarSel = function(silent) {
   const slot = Player.invSlots[27 + Player._hotbarSel];
   if (slot && slot.kind === 'tool') Player.selectTool(slot.toolId);
   else if (slot && slot.kind === 'seed') Player.selectTool('seed-' + slot.seedId);
+  else Player.selectTool(null);   // 空手/资源槽：置空，不再沿用上一个工具
   this._updateHeldSlot();
   this.renderInventory();               // 重绘以更新快捷栏选中背景贴图
   this._renderBottomHotbar();           // 同步底部快捷栏高亮
@@ -533,7 +534,7 @@ UI._invApplyHotbarSel = function() {
   const msg = slot
     ? (slot.kind === 'seed' ? '选择种子：' + slot.label : '选择工具：' + (names[slot.toolId] || slot.label))
     : '空手';
-  this.showStatus(msg, 700);
+  if (!silent) this.showStatus(msg, 700);
 };
 
 /** 由当前 selectedTool 反推快捷栏选中格（工具栏按钮装备时同步高亮） */

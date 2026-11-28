@@ -45,6 +45,7 @@ const Engine = {
   start() {
     this.running = true;
     this._resetClock();
+    this._clearTickTimer();   // 0.10.22：_startTick 直接写 this.tickTimer 不清旧链，旧链 pending timer 仍在排队 → 双链流速×2；与 setDebugFast 同款先清再起
     this._startTick();
   },
 

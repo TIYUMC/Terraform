@@ -85,7 +85,7 @@ const _questMethods = {
 
 
 
-  _renderQuest() {
+  _renderQuest(animate = true) {
 
     const tree = document.getElementById('quest-tree');
 
@@ -102,7 +102,7 @@ const _questMethods = {
 
     // 拖动只移动进度节点/连线所在的 #quest-tree，背景始终不动。
 
-    if (R['demo_background'] && panel) {
+    if (R['demo_background'] && panel && !panel.dataset.bgSet) { panel.dataset.bgSet = '1';
 
       panel.style.backgroundImage = `url(${R['demo_background']})`;
 
@@ -184,6 +184,7 @@ const _questMethods = {
     const svg = document.createElementNS(NS, 'svg');
 
     svg.setAttribute('class', 'quest-links');
+    if (!animate) svg.classList.add('qno');
 
     // viewBox 用 #quest-tree 的真实像素尺寸（而非固定 760×717）：节点方框按树像素定位，
 
@@ -205,8 +206,10 @@ const _questMethods = {
 
       if (p.cat !== n.cat && !n.tutorial) return;   // 跨分类父节点（如主线→教程）允许连线，其他跨分类不画
 
-      // 链之间不画连线（主线 y=350/500 与解锁链 y=700 分开显示）
-      if (Math.abs(p.y - n.y) > 200) return;
+      // 链之间不画连线（主线 y=350/500 与解锁链 y=700 分开显示）；
+      // 例外：父在上行、子在下行入口且同类目的树边照画（如 砍伐树木 tut_wood→播种耕作 g_farm），
+      // 让解锁链入口连回它的前置任务
+      if (Math.abs(p.y - n.y) > 200 && !(p.y < n.y && p.cat === n.cat)) return;
 
       const path = document.createElementNS(NS, 'path');
 
@@ -624,7 +627,7 @@ const _questMethods = {
 
         showTip(n);            // 刷新弹窗（已领则显示「已完成 · 奖励已领取」）
 
-        this._renderQuest();  // 完整重绘节点：边框+图标同步更新为 done 态
+        this._renderQuest(false);  // 完整重绘节点：边框+图标同步更新为 done 态
 
       });
 
@@ -632,7 +635,7 @@ const _questMethods = {
 
       [frame, ic, txt].forEach(el => {
 
-        el.classList.add('qenter');
+        if (animate) el.classList.add('qenter');
 
         el.style.setProperty('--i', i);
 
@@ -655,7 +658,7 @@ const _questMethods = {
 
       const els = tree.querySelectorAll('.quest-frame, .quest-ic, .quest-txt');
 
-      if (els.length) {
+      if (animate && els.length) {
 
         let mnx = Infinity, mxx = -Infinity, mny = Infinity, mxy = -Infinity;
 
@@ -673,7 +676,7 @@ const _questMethods = {
 
       } else {
 
-        this._questBBox = null;
+        if (animate) this._questBBox = null;
 
       }
 

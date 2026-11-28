@@ -191,13 +191,18 @@ const Player = {
       return { kind: 'seed', seedId: id.seedId, key: UI._seedIconKey(id.seedId), label: def ? def.name : id.seedId, count: (this.seeds && this.seeds[id.seedId]) || 0 };
     }
     if (id.kind === 'stack') {
-      return { kind: 'stack', stackId: id.stackId, key: id.key, label: id.label, count: this._stackCountFromAgg(id.stackId) };
+      // 0.10.32：老身份缺 key 时按 cropId 回落 DATA.CROPS[cropId].assetHarvest（与 0.10.20 spriteKeyMap 同思路，资源键按 id 统一解析杜绝缺图标）
+      const cid = String(id.stackId || '').indexOf('crop:') === 0 ? id.stackId.slice(5) : null;
+      const cdef = cid && typeof DATA !== 'undefined' && DATA.CROPS ? DATA.CROPS[cid] : null;
+      return { kind: 'stack', stackId: id.stackId, key: id.key || (cdef ? cdef.assetHarvest : ''), label: id.label || (cdef ? cdef.name : (id.label || '')), count: this._stackCountFromAgg(id.stackId) };
     }
     if (id.kind === 'resource') {
       // 资源类型（金钱/木头/木板）使用聚合数据实时同步数量
       const countMap = { money: this.money, wood: this.wood, planks: this.planks };
       const count = countMap[id.id] || 1;
-      return { kind: 'resource', id: id.id, key: id.key || id.id, label: id.label || id.id, count: count };
+      // 木头/木板精灵键是 oak_log_3d/oak_planks_3d（assets.js L46/L147）；老存档 _hotbarSlots 的 key 可能仍是资源 id（'wood'/'planks'，0.10.18 前写入），按 id 统一解析杜绝缺图标
+      const spriteKeyMap = { wood: 'oak_log_3d', planks: 'oak_planks_3d' };
+      return { kind: 'resource', id: id.id, key: spriteKeyMap[id.id] || id.key || id.id, label: id.label || id.id, count: count };
     }
     return null;
   },
@@ -370,6 +375,16 @@ const Player = {
     for (let k = 0; k < this._hotbarSlots.length; k++) {
       const s = this._hotbarSlots[k];
       if (s && s.kind === 'seed' && !(this.seeds[s.seedId] > 0)) this._hotbarSlots[k] = null;
+    }
+    // 0.10.33：作物堆叠卖光(inventory 归 0)时清掉快捷栏幽灵格——与种子清残影同型：
+    // 不清则图标残影挂在快捷栏 + 商店 G 块 _hbHasCrop 跳过 + H 块 0 占位 = 小麦「看得见摸不着」。
+    // 跳过 _reservedHotbarIdx（拖拽中保留位，与金锭花光清理 L337 保留语义一致）；
+    // 再收获小麦时 _placeNewInHotbar 自动回补，_hbRemovedTypes 记忆不受影响。
+    for (let k = 0; k < this._hotbarSlots.length; k++) {
+      if (k === this._reservedHotbarIdx) continue;
+      const s = this._hotbarSlots[k];
+      if (s && s.kind === 'stack' && String(s.stackId || '').indexOf('crop:') === 0
+          && !((this.inventory && this.inventory[s.stackId.slice(5)]) > 0)) this._hotbarSlots[k] = null;
     }
     // 补位：把「有数量、但还没放进快捷栏」的种子，依次填入空着的快捷栏槽位。
     // 例如金锭花光/拖走后空出的格子（或上面清掉的残影格），应由种子顶上，避免留空槽。
@@ -550,7 +565,7 @@ const Player = {
     if (!this._allOrder.some(e => e.type === 'resource' && e.id === 'wood')) {
       this._allOrder.push({ type: 'resource', id: 'wood' });
     }
-    this._placeNewInHotbar('resource:wood', { kind: 'resource', id: 'wood', key: 'wood', label: '木头' });
+    this._placeNewInHotbar('resource:wood', { kind: 'resource', id: 'wood', key: 'oak_log_3d', label: '木头' });
   },
 
   /** 加橡果（砍树掉落） */
@@ -570,7 +585,7 @@ const Player = {
     if (!this._allOrder.some(e => e.type === 'resource' && e.id === 'planks')) {
       this._allOrder.push({ type: 'resource', id: 'planks' });
     }
-    this._placeNewInHotbar('resource:planks', { kind: 'resource', id: 'planks', key: 'planks', label: '木板' });
+    this._placeNewInHotbar('resource:planks', { kind: 'resource', id: 'planks', key: 'oak_planks_3d', label: '木板' });
   },
 
   /** 是否还有橡果可种 */

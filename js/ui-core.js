@@ -470,7 +470,7 @@ const UI = {
 
     // 视觉下雨（纯画面，不影响玩法）：雨滴用「水」贴图截取的一段；按天气系统随机下雨
 
-    // 开局随机：一半几率直接下雨、一半晴（用户要求「不要开局就下雨，随机」）；随后 0.5~3 天一场、间隔 2~10 天 自动循环
+    // 开局随机：1% 几率直接下雨、否则晴（用户要求「不要开局就下雨」；0.10.x 批次概率从 50% 调到 1%、注释曾漏改，0.10.12 补正）；随后 0.5~3 天一场、间隔 2~10 天 自动循环
 
     this._dayHours = DATA.END_HOUR - DATA.START_HOUR;        // 一天 = 18 游戏小时
 
@@ -487,6 +487,7 @@ const UI = {
     this._ripples = [];                                      // 雨滴落地涟漪数组（空，下雨时生成）
 
     this._grassShakes = [];                                  // 草丛被雨打颤数组（空，下雨时生成）
+    this._cellShakes = [];                                    // 动作格方块晃动数组（锄/种成功时入队，rAF 逐帧衰减）
 
     this._shakeSnowBaseCache = null;                          // 积雪时的草格底缓存：雪覆盖时草格底含雪，无雪时用 _grassBaseCache
 
@@ -609,7 +610,7 @@ const UI = {
 
     // 切换滑场过渡：横向平移两屏，动画期间不走常规渲染
 
-    if (this._transition) { this._renderTransition(dt); if (this.isRaining) this._drawRain(ctx, dt); if (this._ripples && this._ripples.length) this._drawRipples(ctx, dt); this._drawNightOverlay(ctx); this._updateHUD(); return; }  // 过渡期间不画草颤：双屏混合会让原场景坐标错乱残留在另一屏
+    if (this._transition) { this._renderTransition(dt); if (this._weatherPhase === 'wind' || (this._windStreaks && this._windStreaks.length)) { this._updateWind(dt, this.canvas.width, this.canvas.height); this._drawWind(ctx, dt); } if (this.isRaining) this._drawRain(ctx, dt); if (this._ripples && this._ripples.length) this._drawRipples(ctx, dt); this._drawNightOverlay(ctx); this._updateHUD(); return; }  // 过渡期间不画草颤（双屏混合会让原场景坐标错乱残留另一屏）；过渡期同样画风（与雨一致，风丝是屏幕坐标全局覆盖，不随双屏滑动错位，0.10.21 补）
 
 
 
@@ -617,7 +618,7 @@ const UI = {
 
     let shook = false;
 
-    if (this._shake && this._shake.t > 0) {
+    if (this._shake && (this._shake.t > 0 || (this._shake.sustainMag || 0) > 0)) {
 
       const o = this._shake.offset();
 
@@ -660,8 +661,6 @@ const UI = {
       ctx.drawImage(this._farmCache, 0, 0);
     }
 
-
-
     // 积雪地面层：在静态层之上、草丛颤动之下绘制（雪是地面层，草丛从雪里探出）
 
     this._blitSnowGround(ctx);
@@ -686,6 +685,9 @@ const UI = {
     if (this._vegCache) {
       ctx.drawImage(this._vegCache, 0, 0);
     }
+
+    // 单格抖必须画在 vegCache 贴回之后，否则旋转/平移副本会被静止草层盖掉（0.10.11 修）
+    if (this._cellShakes && this._cellShakes.length) this._drawCellShakes(ctx, dt);
 
 
 
@@ -961,6 +963,16 @@ const UI = {
         const [r, c] = key.split(',').map(Number);
         this._renderVegCell(vctx, r, c, c * cs, r * cs, cs, colors);
       }
+      // 第二遍：树（对齐 _buildVegCache 全量第二遍 r 升序）——仅树场。
+      // 增量路 _renderVegCell 树场 hasTree 只画草不画树；clearRect 清掉溢出格后
+      // 必须在草层之上补画树，否则冬天积雪(盖住 farmCache 的树)会露出透明洞。
+      if (this.scene === 'treeFarm') {
+        for (const key of paintList) {
+          const [r, c] = key.split(',').map(Number);
+          const t = (TreeFarm.trees[r] && TreeFarm.trees[r][c]) || null;
+          if (t) this._drawTreeEntity(vctx, c * cs, r * cs, cs, t);
+        }
+      }
       this._vegCacheDirty.clear();
     }
 
@@ -1010,6 +1022,8 @@ const UI = {
       const particlesAlive = (this._particles && this._particles.list.length > 0) || (this._sceneFxParticles && this._sceneFxParticles.list.length > 0);   // 0.8.32：切场粒子在覆盖画布，也计入活跃
       const needsRender = this._needsRender ||
                           (this._grassShakes && this._grassShakes.length > 0) ||
+                          (this._cellShakes && this._cellShakes.length > 0) ||
+                          (this._shake && (this._shake.t > 0 || (this._shake.sustainMag || 0) > 0)) ||
                           (this._ripples && this._ripples.length > 0) ||
                           this._transition ||
                           snowMoving || leafFalling || particlesAlive ||
@@ -1127,7 +1141,7 @@ const UI = {
 
       }
 
-      if (src) msg = msg.replaceAll(emoji, `<img class="status-hoe" src="${src}" alt="${key}">`);
+      if (src) msg = msg.split(emoji).join( `<img class="status-hoe" src="${src}" alt="${key}">`);
 
     }
 

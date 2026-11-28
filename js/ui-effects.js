@@ -127,7 +127,10 @@ const _effectsMethods = {
 
       s.age += dt;
 
-      if (s.age >= s.maxAge) continue;                // 过期移除
+      if (s.age >= s.maxAge) {
+        if (s.sustain) { s.age = 0; s.maxAge = 0.22 + Math.random() * 0.08; keep.push(s); continue; }
+        continue;                                               // 过期剔除
+      }
 
       const k = s.age / s.maxAge;                    // 0→1
 
@@ -213,6 +216,62 @@ const _effectsMethods = {
 
   },
 
+  _shakeCell(r, c, sustain) {
+    if (!this._cellShakes) this._cellShakes = [];
+    const amp = 1.5;                                            // 位移峰值 1.5px（48px 格~3%）
+    const e = this._cellShakes.find(s => s.r === r && s.c === c);
+    if (e) { e.age = 0; e.maxAge = 0.22 + Math.random() * 0.08; e.amp = amp; return; }
+    this._cellShakes.push({ r, c, age: 0, maxAge: 0.22 + Math.random() * 0.08, amp, sustain: !!sustain });
+  },
+
+  _releaseSustainedShakes() {
+    if (this._cellShakes) this._cellShakes = this._cellShakes.filter(s => !s.sustain);
+  },
+
+  _drawCellShakes(ctx, dt) {
+    if (!this._cellShakes || !this._cellShakes.length || !this._farmCache) return;
+    const cs = this.cellSize;
+    const keep = [];
+    const SHK = 0.16, RST = 0.20, CYC = SHK + RST, ROT = 4;   // 旋转峰值 4°、抖 0.16s + 停 0.20s（幅度/节奏由 dream 调）
+    for (const s of this._cellShakes) {
+      s.age += dt;
+      if (s.sustain) {
+        // 抖-停-抖-停：每 CYC 循环，前 SHK 做旋转振荡、后 RST 静止
+        const ph = s.age % CYC;
+        const rot = ph < SHK ? Math.sin(ph * 42) * (ROT * Math.PI / 180) * (1 - ph / SHK) : 0;
+        s.rot = rot; s.dx = 0;                                     // 供描边跟随层取当帧旋转（单一源，两文件不重复公式）
+        this._drawCellShake(ctx, s, cs, 0, rot);
+        keep.push(s);
+        continue;
+      }
+      if (s.age >= s.maxAge) continue;                                   // 一次性抖：过期剔除
+      const decay = 1 - s.age / s.maxAge;
+      const dx = Math.sin(s.age * 20) * s.amp * decay;                  // 一次性抖：水平平移（提出为变量，存条目供描边跟随）
+      s.rot = 0; s.dx = dx;
+      this._drawCellShake(ctx, s, cs, dx, 0);                           // 一次性抖：保留原水平平移
+      keep.push(s);
+    }
+    this._cellShakes = keep;
+  },
+
+  /** 统一抠单格重绘：dx=水平平移（一次性抖），rot=绕格中心旋转弧度（持续抖）。二者传其一，另一个传 0。 */
+  _drawCellShake(ctx, s, cs, dx, rot) {
+    const x = s.c * cs, y = s.r * cs;
+    ctx.save();
+    ctx.fillStyle = this._shakeTint || '#3a5f3a';
+    ctx.fillRect(x, y, cs, cs);
+    ctx.imageSmoothingEnabled = false;
+    if (rot) {
+      ctx.translate(x + cs / 2, y + cs / 2);
+      ctx.rotate(rot);
+      ctx.drawImage(this._farmCache, x, y, cs, cs, -cs / 2, -cs / 2, cs, cs);
+      if (this._vegCache) ctx.drawImage(this._vegCache, x, y, cs, cs, -cs / 2, -cs / 2, cs, cs);
+    } else {
+      ctx.drawImage(this._farmCache, x, y, cs, cs, x + dx, y, cs, cs);
+      if (this._vegCache) ctx.drawImage(this._vegCache, x, y, cs, cs, x + dx, y, cs, cs);
+    }
+    ctx.restore();
+  },
 
 
   /** 绘制并推进雨滴落地涟漪：扩散的椭圆环（顶视压扁）+ 水贴图淡填充，随时间淡出。

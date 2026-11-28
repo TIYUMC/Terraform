@@ -81,6 +81,9 @@
 
     // 一天结束（午夜24:00）：自动存档
     Engine.onDayEnd = () => {
+      // 标题页（未进游戏）跨天不存盘不弹结算：与 _saveOnHide 同判据（title-screen 的 overlay-visible 类）
+      const _ts = document.getElementById('title-screen');
+      if (_ts && _ts.classList && _ts.classList.contains('overlay-visible')) return;
       SaveGame.save();
       UI.showFullSummary();
     };
@@ -212,12 +215,19 @@
     }
     const btnSettings = document.getElementById('btn-settings');
     const settingsPanel = document.getElementById('settings-panel');
+    const btnTitleSettings = document.getElementById('btn-title-settings');
+    const soundPanel = document.getElementById('sound-panel');
+    const aboutPanel = document.getElementById('about-panel');
+    const btnSound = document.getElementById('btn-sound');
+    const btnAbout = document.getElementById('btn-about');
+    const btnCloseSound = document.getElementById('btn-close-sound');
+    const btnCloseAbout = document.getElementById('btn-close-about');
     if (btnSettings && settingsPanel) {
       // 齿轮图标：设置.png 16x16 等比放大到 28x28（tool-icon 规格），相对路径不进 assets.js
       btnSettings.querySelector('.tool-icon').style.cssText =
         'background:url(' + ASSETS.registry.settings_icon + ') center/28px 28px no-repeat; width:28px; height:28px; image-rendering:pixelated;';
       // 0.8.35：设置面板是 fixed 全屏遮罩（z9990 盖住顶栏齿轮），0.8.31 后只有开、没有收 → 卡死。补三条出口，全部走同一收口函数：
-      const _closeSettings = () => { _stopBgmNamePoll(); settingsPanel.style.display = 'none'; };
+      const _closeSettings = () => { _stopBgmNamePoll(); settingsPanel.style.display = 'none'; settingsPanel.style.zIndex = ''; };
       btnSettings.addEventListener('click', () => {
         if (settingsPanel.style.display === 'none') { settingsPanel.style.display = 'flex'; _startBgmNamePoll(); }   // 开
         else _closeSettings();                                                            // 齿轮被遮罩盖住时点不到，toggle 分支保留防呆
@@ -227,13 +237,41 @@
       if (btnCloseSettings) btnCloseSettings.addEventListener('click', () => { _closeSettings(); });
       // 出口②：Esc（与 credits Esc 互不冲突——credits 是 z10001 全屏层，settings 是 z9990，同按 Esc 两收不互相影响）
       document.addEventListener('keydown', (e) => {
-        if (e.key === 'Escape' && settingsPanel.style.display !== 'none') _closeSettings();
+        if (e.key !== 'Escape') return;
+        const _ap = document.getElementById('about-panel'), _sp2 = document.getElementById('sound-panel');
+        if ((_ap && _ap.style.display !== 'none') || (_sp2 && _sp2.style.display !== 'none')) return;   // about/sound 叠在 settings 上时，Esc 先收它们
+        if (settingsPanel.style.display !== 'none') _closeSettings();
       });
       // 出口③：点遮罩空白处（卡片外）收起；点卡片内（下拉/调试开关/关闭按钮）不冒泡到遮罩
       settingsPanel.addEventListener('click', (e) => {
         if (e.target === settingsPanel) _closeSettings();
       });
     }
+    // 0.10.57：标题屏「设置」入口（复用 settings-panel，开面板动态提 z 至 10002 盖住标题屏 z9999，关闭时还原）
+    function _openSettingsFromTitle() {
+      settingsPanel.style.zIndex = '10002';
+      if (settingsPanel.style.display === 'none') { settingsPanel.style.display = 'flex'; _startBgmNamePoll(); }
+    }
+    if (btnTitleSettings) btnTitleSettings.addEventListener('click', _openSettingsFromTitle);
+
+    // 0.10.61：声音/关于 独立全屏弹层（从设置卡内「声音」「关于」两钮开；big_frame 大框 + cancel 关闭叉运行时注入；z10002 盖 settings）
+    const _openSound = () => { if (soundPanel) { soundPanel.style.display = 'flex'; soundPanel.style.zIndex = '10002'; } _startBgmNamePoll(); };
+    const _closeSound = () => { _stopBgmNamePoll(); if (soundPanel) { soundPanel.style.display = 'none'; soundPanel.style.zIndex = ''; } };
+    const _openAbout = () => { if (aboutPanel) { aboutPanel.style.display = 'flex'; aboutPanel.style.zIndex = '10002'; } };
+    const _closeAbout = () => { if (aboutPanel) { aboutPanel.style.display = 'none'; aboutPanel.style.zIndex = ''; } };
+    if (btnSound) btnSound.addEventListener('click', _openSound);
+    if (btnAbout) btnAbout.addEventListener('click', _openAbout);
+    if (btnCloseSound) btnCloseSound.addEventListener('click', _closeSound);
+    if (btnCloseAbout) btnCloseAbout.addEventListener('click', _closeAbout);
+    if (soundPanel) soundPanel.addEventListener('click', (e) => { if (e.target === soundPanel) _closeSound(); });
+    if (aboutPanel) aboutPanel.addEventListener('click', (e) => { if (e.target === aboutPanel) _closeAbout(); });
+    // Esc：最上层先收（about > sound；settings 的 Esc 已有 guard 让位）
+    document.addEventListener('keydown', (e) => {
+      if (e.key !== 'Escape') return;
+      if (aboutPanel && aboutPanel.style.display !== 'none') { _closeAbout(); return; }
+      if (soundPanel && soundPanel.style.display !== 'none') _closeSound();
+    });
+
 
     const weatherJump = document.getElementById('weather-jump');
     if (weatherJump) weatherJump.addEventListener('change', () => {
@@ -349,17 +387,15 @@
     const confirmNo = document.getElementById('confirm-no');
     if (confirmYes) confirmYes.addEventListener('click', function () { _confirmResolve(true); });
     if (confirmNo) confirmNo.addEventListener('click', function () { _confirmResolve(false); });
-    // 0.7：标题界面「鸣谢」入口 + 独立全屏 #credits-overlay（独立界面盖住标题；背景圆石背景.png 与 #title-bg 同源、运行时注入；右上叉叉贴 cancel 贴图、不用 emoji；Esc 关闭）
+    // 0.7：标题界面「鸣谢」独立全屏 #credits-overlay（DOM 保留但已无入口——0.10.59 鸣谢/关于内容并入设置面板后，标题屏独立按钮撤掉，全屏弹窗停用；背景圆石/叉叉贴图运行时注入逻辑保留，无害）
     const creditsOverlay = document.getElementById('credits-overlay');
     const creditsClose = document.getElementById('credits-close');
-    const creditsBtn = document.getElementById('btn-credits');
     if (creditsOverlay && typeof ASSETS !== 'undefined' && ASSETS.registry.roundstone_bg)
       creditsOverlay.style.backgroundImage = 'url(' + ASSETS.registry.roundstone_bg + ')';
     if (creditsClose && typeof ASSETS !== 'undefined' && ASSETS.registry['cancel'])
       creditsClose.style.backgroundImage = `url(${ASSETS.registry['cancel']})`;
-    const _showCredits = function () { if (creditsOverlay) creditsOverlay.classList.add('show'); };
     const _hideCredits = function () { if (creditsOverlay) creditsOverlay.classList.remove('show'); };
-    if (creditsBtn) creditsBtn.addEventListener('click', function () { _showCredits(); });   // 闭包不传参（0.6.1 裸绑定教训）
+
     if (creditsClose) creditsClose.addEventListener('click', function () { _hideCredits(); });
     // 面板关闭叉叉：初始化 --cancel-frame CSS 变量（贴 cancel 贴图，JS 喂，同 _ensureFocusFrame 惯例）
     if (typeof ASSETS !== 'undefined' && ASSETS.registry['cancel'])
@@ -369,12 +405,16 @@
       const R = ASSETS.registry;
       const _titleBg = document.querySelector('#title-bg');
       if (_titleBg && R.roundstone_bg) _titleBg.style.backgroundImage = 'url(' + R.roundstone_bg + ')';
-      const _settingsCard = document.querySelector('.settings-card');
-      if (_settingsCard && R.big_frame) _settingsCard.style.backgroundImage = 'url(' + R.big_frame + ')';
+      // 0.10.61：big_frame 大框注到 3 张卡片（设置/声音/关于）
+      if (R.big_frame) document.querySelectorAll('.settings-card').forEach(function (c) { c.style.backgroundImage = 'url(' + R.big_frame + ')'; });
       const _savePanel = document.getElementById('save-slot-panel');
       if (_savePanel && R.big_frame) _savePanel.style.backgroundImage = 'url(' + R.big_frame + ')';
-      const _btnClose = document.getElementById('btn-close-settings');
-      if (_btnClose && R.cancel) _btnClose.style.background = 'url(' + R.cancel + ') center / 26px 26px no-repeat';
+      // 0.10.61：cancel 关闭叉注到 3 个关闭按钮
+      if (R.cancel) ['btn-close-settings', 'btn-close-sound', 'btn-close-about'].forEach(function (id) { const b = document.getElementById(id); if (b) b.style.background = 'url(' + R.cancel + ') center / 26px 26px no-repeat'; });
+      // 0.10.61：标题屏「设置」按钮齿轮（同顶栏 settings_icon，尺寸交 CSS）
+      const _titleGear = document.querySelector('#btn-title-settings .tool-icon');
+      if (_titleGear && R.settings_icon) _titleGear.style.background = 'url(' + R.settings_icon + ') center / 20px 20px no-repeat';
+
     }
     const closeInventory = document.getElementById('close-inventory');
     const closeShop = document.getElementById('close-shop');
@@ -729,6 +769,9 @@
         Quest.claim('root');
       }, 500);
     }
+    // 0.10.68 M1：开新游戏前把日历复位到春1日第1年——引擎全程恒 running（标题页也在走时），
+    // 停留标题页越久 Engine.day/season/year 越往前推，若不复位，开新局会从非「春1日第1年」起。
+    Engine.day = 1; Engine.season = 0; Engine.year = 1;
     Engine.start();
     UI._farmCache = null;
     UI._vegCache = null;
@@ -744,6 +787,7 @@
     Player._mainShownRes = null;   // 新游戏清主背包「显示过的资源」记忆（上一局空格不泄漏到本局）
     UI.render();
     UI._renderBottomHotbar();
+    UI._invApplyHotbarSel(true);
     UI._refreshShopLock();   // 0.8.23：进游戏刷商店解锁态（老档 m3 已完成 → 恢复按钮）
     UI._startAnimLoop();
     // 标题淡出
@@ -771,6 +815,7 @@
     Player._mainShownRes = null;   // 读档进游戏清主背包记忆（不同档的背包布局互不污染）
     UI.render();
     UI._renderBottomHotbar();
+    UI._invApplyHotbarSel(true);
     UI._refreshShopLock();   // 0.8.23：进游戏刷商店解锁态（老档 m3 已完成 → 恢复按钮）
     UI._startAnimLoop();
     // 标题淡出
@@ -784,9 +829,7 @@
    */
   function _setToolbarIcons() {
     _setBtnIcon('btn-shop',     'shop');
-    _setBtnIcon('btn-inv-debug','command_block');
     _setBtnIcon('btn-quest',    'book_purple');
-    _setBtnIcon('btn-save',     'chest');
     _setHudIcon('hud-ico-stamina', 'stamina');
     _setHudIcon('hud-ico-time',    'time');
   }

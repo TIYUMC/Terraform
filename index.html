@@ -12,7 +12,7 @@
 
   <title>Terraform · 内测版</title>
 
-  <link rel="stylesheet" href="css/style.css?v=0.10.2">
+  <link rel="stylesheet" href="css/style.css?v=0.10.70">
 
   <link rel="preconnect" href="https://fonts.googleapis.com">
 
@@ -32,7 +32,8 @@
 
       <canvas id="title-particles"></canvas>
       <div id='title-bg'></div>
-      <div id="btn-credits">鸣谢名单</div>
+      <div id="btn-title-settings"><div class="tool-icon"></div>设置</div>
+
       <div id="title-content" style="z-index:10">
 
         <h1 id="title-logo">Terraform</h1>
@@ -51,40 +52,24 @@
 
         </div>
 
-        <div id="title-version">0.10.4</div>
+        <div id="title-version">0.10.70</div>
 
       </div>
 
     </div>
 
-
-
-    <!-- 顶部状态栏 -->
-
-    <div id="hud-bar">
-
-      <div class="hud-item"><span class="hud-label" id="hud-ico-time">⏰</span><span id="hud-datetime">春1日 第1年 06:00</span></div>
-
-      <div class="hud-item">
-
-        <span class="hud-label" id="hud-ico-stamina">⚡</span>
-
-        <div id="stamina-bar-bg"><div id="stamina-bar-fill"></div></div>
-
-        <span id="hud-stamina">20/20</span>
-
-      </div>
-
-      <div class="debug-cluster">
-
-        <div class="tool-btn" id="btn-settings"><div class="tool-icon"></div><div class="tool-name">设置</div></div>
-
         <div class="debug-selects" id="settings-panel" style="display:none">
 
           <div class="settings-card">
           <div class="debug-selects-label">调试选项</div>
+          <div class="tool-grid">
           <div class="tool-btn" id="btn-inv-debug"><div class="tool-icon"></div><div class="tool-name">调试</div></div>
+          <div class="tool-btn" id="btn-save"><div class="tool-icon"></div><div class="tool-name">存档</div></div>
+          <div class="tool-btn" id="btn-sound"><div class="tool-icon"></div><div class="tool-name">声音</div></div>
+          <div class="tool-btn" id="btn-about"><div class="tool-icon"></div><div class="tool-name">关于游戏</div></div>
+          </div>
 
+          <div class="select-grid">
           <select id="season-jump">
 
             <option value="">跳季…</option>
@@ -126,23 +111,81 @@
 
             <option value="">时间…</option>
 
-            <option value="6">早上（6:00）</option>
+            <option value="6">早上</option>
 
-            <option value="12">中午（12:00）</option>
+            <option value="12">中午</option>
 
-            <option value="18">傍晚（18:00）</option>
+            <option value="18">傍晚</option>
 
-            <option value="21">晚上（21:00）</option>
+            <option value="21">晚上</option>
 
           </select>
+          </div>
 
           <label class="debug-check" title="打勾一键完成全部任务，取消勾回退到之前进度">一键全部完成<input type="checkbox" id="quest-jump"></label>
-          <label class="debug-check" title="开关背景循环音乐">背景音<input type="checkbox" id="bgm-toggle" checked></label>
-          <div id="bgm-name" class="debug-bgm-name"></div>
           <button type="button" id="btn-close-settings" class="tool-btn" title="关闭"></button>
           </div>
 
         </div>
+        <div id="sound-panel" style="display:none">
+
+          <div class="settings-card">
+          <div class="debug-selects-label">声音</div>
+          <label class="debug-check" title="开关背景循环音乐">背景音<input type="checkbox" id="bgm-toggle" checked></label>
+          <div id="bgm-name" class="debug-bgm-name"></div>
+          <button type="button" id="btn-close-sound" class="tool-btn" title="关闭"></button>
+          </div>
+
+        </div>
+
+        <div id="about-panel" style="display:none">
+
+          <div class="settings-card">
+          <div class="debug-selects-label">关于游戏</div>
+                    <div id="settings-disclaimer">
+            <div class="disclaimer-title">免责声明</div>
+            <div class="disclaimer-sec"><b>关于</b>：Terraform 是一款独立像素农场游戏（内测版），由世戸工作室制作。</div>
+            <div class="disclaimer-sec"><b>免责</b>：本游戏按“现状”提供，不含任何明示或暗示担保，仅供个人娱乐；使用风险自负，因使用本游戏产生的任何损失，作者不承担责任。</div>
+            <div class="disclaimer-sec"><b>内容说明</b>：本游戏为免费内测版，不含任何真实货币交易、无账号体系、无内购或付费内容。</div>
+            <div class="disclaimer-title">隐私声明</div>
+            <div class="disclaimer-sec"><b>数据存储</b>：本游戏的全部数据仅保存在你浏览器的本机 localStorage 中，不会上传到任何服务器。</div>
+            <div class="disclaimer-sec"><b>不收集与无追踪</b>：本游戏不收集、不存储你的个人信息，也不引入任何第三方分析或广告追踪脚本。</div>
+            <div class="disclaimer-sec"><b>删除提醒</b>：清除浏览器本地数据（localStorage）等同于删除游戏存档，请在操作前确认。</div>
+            <div class="disclaimer-title">鸣谢</div>
+            <div class="disclaimer-sec">世戸工作室</div>
+            <div class="disclaimer-sec">一刀　田埂　钉子　答鮷卡</div>
+            <div class="disclaimer-sec">晚风</div>
+          </div>
+          <button type="button" id="btn-close-about" class="tool-btn" title="关闭"></button>
+          </div>
+
+        </div>
+
+
+
+
+
+
+    <!-- 顶部状态栏 -->
+
+    <div id="hud-bar">
+
+      <div class="hud-item"><span class="hud-label" id="hud-ico-time">⏰</span><span id="hud-datetime">春1日 第1年 06:00</span></div>
+
+      <div class="hud-item">
+
+        <span class="hud-label" id="hud-ico-stamina">⚡</span>
+
+        <div id="stamina-bar-bg"><div id="stamina-bar-fill"></div></div>
+
+        <span id="hud-stamina">20/20</span>
+
+      </div>
+
+      <div class="debug-cluster">
+
+        <div class="tool-btn" id="btn-settings"><div class="tool-icon"></div><div class="tool-name">设置</div></div>
+
 
       </div>
 
@@ -184,11 +227,7 @@
           <div class="tool-icon"></div>
           <div class="tool-name">任务</div>
         </div>
-        <div class="tool-btn" id="btn-save">
-          <div class="tool-icon">💾</div>
-          <div class="tool-name">存档</div>
-        </div>
-      </div>
+       </div>
     </div>
 
 
@@ -301,54 +340,54 @@
 
 
 
-  <script src="js/assets.js?v=0.10.4"></script>
-  <script src="js/sfx.js?v=0.10.3"></script>
+  <script src="js/assets.js?v=0.10.70"></script>
+  <script src="js/sfx.js?v=0.10.70"></script>
 
-  <script src="js/data.js?v=0.10.0"></script>
+  <script src="js/data.js?v=0.10.70"></script>
 
-  <script src="js/engine.js?v=0.10.0"></script>
+  <script src="js/engine.js?v=0.10.70"></script>
 
-  <script src="js/farm.js?v=0.10.0"></script>
+  <script src="js/farm.js?v=0.10.70"></script>
 
-  <script src="js/player.js?v=0.10.0"></script>
+  <script src="js/player.js?v=0.10.70"></script>
 
-  <script src="js/economy.js?v=0.10.0"></script>
+  <script src="js/economy.js?v=0.10.70"></script>
 
-  <script src="js/juice.js?v=0.10.0"></script>
+  <script src="js/juice.js?v=0.10.70"></script>
 
-  <script src="js/quest.js?v=0.10.0"></script>
+  <script src="js/quest.js?v=0.10.70"></script>
 
-  <script src="js/ui-core.js?v=0.10.0"></script>
+  <script src="js/ui-core.js?v=0.10.70"></script>
 
-  <script src="js/ui-farm-view.js?v=0.10.0"></script>
+  <script src="js/ui-farm-view.js?v=0.10.70"></script>
 
-  <script src="js/ui-weather-view.js?v=0.10.0"></script>
+  <script src="js/ui-weather-view.js?v=0.10.70"></script>
 
-  <script src="js/ui-inventory-view.js?v=0.10.0"></script>
+  <script src="js/ui-inventory-view.js?v=0.10.70"></script>
 
-  <script src="js/ui-events.js?v=0.10.0"></script>
+  <script src="js/ui-events.js?v=0.10.70"></script>
 
-  <script src="js/ui-effects.js?v=0.10.0"></script>
+  <script src="js/ui-effects.js?v=0.10.70"></script>
 
-  <script src="js/ui-snow.js?v=0.10.0"></script>
+  <script src="js/ui-snow.js?v=0.10.70"></script>
 
-  <script src="js/ui-autumn.js?v=0.10.0"></script>
+  <script src="js/ui-autumn.js?v=0.10.70"></script>
 
-  <script src="js/ui-weather.js?v=0.10.0"></script>
+  <script src="js/ui-weather.js?v=0.10.70"></script>
 
-  <script src="js/ui-cache.js?v=0.10.0"></script>
+  <script src="js/ui-cache.js?v=0.10.70"></script>
 
-  <script src="js/ui-scene.js?v=0.10.0"></script>
+  <script src="js/ui-scene.js?v=0.10.70"></script>
 
-  <script src="js/ui-quest.js?v=0.10.0"></script>
+  <script src="js/ui-quest.js?v=0.10.70"></script>
 
-  <script src="js/inventory.js?v=0.10.0"></script>
+  <script src="js/inventory.js?v=0.10.70"></script>
 
-  <script src="js/shop.js?v=0.10.0"></script>
+  <script src="js/shop.js?v=0.10.70"></script>
 
-  <script src="js/treefarm.js?v=0.10.0"></script>
+  <script src="js/treefarm.js?v=0.10.70"></script>
 
-  <script src="js/savegame.js?v=0.10.0"></script>
+  <script src="js/savegame.js?v=0.10.70"></script>
 
   <!-- 0.7：全局自定义 confirm 弹窗（微信/移动内嵌浏览器屏蔽原生 confirm，全走自绘 DOM；贴图只贴居中小卡片 #confirm-card、全屏层只做半透明遮罩，运行时由 main.js 给 #confirm-card 注入 enchantment，z 高于 title-screen 9999） -->
   <div id="confirm-overlay">
@@ -367,11 +406,14 @@
     <div id="credits-body">
       <h2>鸣谢</h2>
       <p class="credits-line">世戸工作室</p>
+      <p class="credits-line">一刀　田埂　钉子　答鮷卡</p>
       <p class="credits-line">晚风</p>
+      <p class="credits-line">Terraform 是一款独立像素农场游戏（内测版），由世戸工作室制作。</p>
+      <p class="credits-line">免责：本游戏按“现状”提供，不含任何明示或暗示担保，仅供个人娱乐；使用风险自负，因使用本游戏产生的任何损失，作者不承担责任。</p>
     </div>
   </div>
 
-  <script src="js/main.js?v=0.10.3"></script>
+  <script src="js/main.js?v=0.10.70"></script>
 
 </body>
 

@@ -320,7 +320,13 @@ const Farm = {
 
     const cropDef = DATA.CROPS[cell.crop];
     let count = 1;
-    // 土豆 20% 额外掉落
+    // 收成区间：作物定义 yieldMin/yieldMax 时按区间随机（小麦=3~4）
+    if (cropDef && (cropDef.yieldMin || cropDef.yieldMax)) {
+      const lo = cropDef.yieldMin ?? 1;
+      const hi = cropDef.yieldMax ?? lo;
+      count = lo + Math.floor(Math.random() * (hi - lo + 1));
+    }
+    // 土豆 20% 额外掉落（原有彩蛋，保留）
     if (cell.crop === 'potato' && Math.random() < 0.2) count = 2;
 
     if (cropDef.regrow) {

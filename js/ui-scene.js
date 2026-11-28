@@ -119,6 +119,8 @@ const _sceneMethods = {
       this._transition = null;
 
       this._grassShakes = [];                                // 切场时清空旧场草颤，避免残留到新场（坐标被套用到新场草地）
+      this._cellShakes = [];                                  // 切场清空旧场方块晃动，避免残留到新场
+      this._stopCellTrickle();                                  // 切场停滴落，防旧场坐标滴到新场
 
       this._fallingLeaves = [];                              // 切场时清空落叶，避免跨场景残留
 
@@ -770,6 +772,12 @@ const _sceneMethods = {
       shakeMap = new Map();
       for (const s of this._grassShakes) shakeMap.set(s.r + ',' + s.c, s);
     }
+    // cell-shake（锄头动作单格抖）跟随：追光层对抖格与草身同枢轴（格中心）同角/同位移旋转裁片
+    let cellShakeMap = null;
+    if (this._cellShakes && this._cellShakes.length) {
+      cellShakeMap = new Map();
+      for (const s of this._cellShakes) cellShakeMap.set(s.r + ',' + s.c, s);
+    }
     // 第2层：逐格追光（每丛草按各自质心到鼠标距离独立 alpha，近亮远淡）
     for (let i = 0; i < out.centroids.length; i++) {
       const p = out.centroids[i];
@@ -782,6 +790,7 @@ const _sceneMethods = {
       const c = Math.floor(p.x / cs), r = Math.floor(p.y / cs);
       ctx.globalAlpha = a;
       const s = shakeMap ? shakeMap.get(r + ',' + c) : null;
+      const cs2 = cellShakeMap ? cellShakeMap.get(r + ',' + c) : null;
       if (s) {
         const v = this._grassVariation(r, c);
         const px = c * cs + cs / 2 + v.ox;
@@ -792,7 +801,16 @@ const _sceneMethods = {
         ctx.rotate(ang);
         ctx.drawImage(ring, (c - 1) * cs - px, (r - 1) * cs - py);
         ctx.restore();
-      } else {
+      }
+      else if (cs2 && ((cs2.rot || 0) || (cs2.dx || 0))) {
+        const px = c * cs + cs / 2, py = r * cs + cs / 2;   // 与 _drawCellShake 同枢轴（格中心）
+        ctx.save();
+        ctx.translate(px + (cs2.dx || 0), py);
+        if (cs2.rot) ctx.rotate(cs2.rot);
+        ctx.drawImage(ring, (c - 1) * cs - px, (r - 1) * cs - py);
+        ctx.restore();
+      }
+      else {
         ctx.drawImage(ring, (c - 1) * cs, (r - 1) * cs);
       }
     }

@@ -29,10 +29,12 @@ const _snowMethods = {
     const W = this.canvas.width, H = this.canvas.height;
 
     const cs = this.cellSize;
+    // H3 暴雪：_snowLevel===2 时密度/落速/摇曳/天色同 _drawRain 的 _rainLevel===2 翻倍（镜像暴雨浓段）
+    const blz = (this._snowLevel === 2) ? 2 : 1;
 
     if (!this._snowFlakes) {
 
-      const n = Math.max(50, Math.round((W * H) / 6000));
+      const n = Math.max(50, Math.round((W * H) / 6000)) * blz;   // 暴雪雪花池 x2（镜像暴雨）
 
       this._snowFlakes = [];
 
@@ -40,7 +42,7 @@ const _snowMethods = {
 
     }
 
-    ctx.fillStyle = 'rgba(205,215,235,0.15)';
+    ctx.fillStyle = (this._snowLevel === 2) ? 'rgba(205,215,235,0.32)' : 'rgba(205,215,235,0.15)';   // 暴雪天色压暗
 
     ctx.fillRect(-8, -8, W + 16, H + 16);
 
@@ -56,9 +58,9 @@ const _snowMethods = {
 
       if (!f.stopped) {                                          // 飘落中：推进 + 在最上层绘制（雪在树前）
 
-        f.y += f.vy * dt;
+        f.y += f.vy * blz * dt;   // 暴雪落速 x2
 
-        f.phase += f.swaySpeed * dt;
+        f.phase += f.swaySpeed * blz * dt;   // 暴雪摇曳 x2（风大）
 
         f.rot += f.spin * dt;
 
@@ -108,7 +110,7 @@ const _snowMethods = {
 
     for (const f of this._snowFlakes) { if (f.stopped) stopped++; else moving++; }
 
-    const TARGET_MOVING = Math.max(50, Math.round((W * H) / 6000));
+    const TARGET_MOVING = Math.max(50, Math.round((W * H) / 6000)) * blz;   // 暴雪维持更多在飘雪花
 
     const MAX_STOPPED = 600;
 

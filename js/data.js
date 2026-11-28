@@ -42,6 +42,7 @@ const DATA = {
     wheat: {
       name: '小麦', seedCost: 1, sellPrice: 3, color: '#BFD07A',
       growDays: 4, regrow: false,
+      yieldMin: 3, yieldMax: 4,  // 小麦收成：每株随机 3~4 份（数值调整 2026-11-14）
       sprite: '🌱', harvestSprite: '🌾',
       assetStages: ['wheat_stage0', 'wheat_stage2', 'wheat_stage4', 'wheat_stage6', 'wheat_stage7'],
       assetHarvest: '小麦', // 背包图标用「收获篮」png（用户明确要求：背包显示篮子图）；地里不受影响（已解耦，读 assetStages）

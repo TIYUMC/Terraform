@@ -287,6 +287,7 @@ Object.assign(UI, {
       this._updateHeldSlot();
 
       SFX.play('bush-rustle', 0.45);
+      this._shakeCell(row, col);
       this._spawnBurst(row, col, { colors: [base, this._shade(base, 30), this._shade(base, -30)], count: 12, speed: 75, gravity: 280 });
 
     });
@@ -322,10 +323,9 @@ Object.assign(UI, {
 
       const { def, extra } = this._cropDefExtra(res);
 
-      SFX.play('harvest-pop', 0.45);
+      SFX.play('bush-rustle', 0.45);
+      this._shakeCell(row, col);
       this._spawnBurst(row, col, { colors: ['#9bd45a', '#c6e87a', '#e8f0a0', (def && def.color) || '#FFD86B'], count: 16, speed: 95, gravity: 260 });
-
-      this._shakeIt(2, 220);
 
     }, { isOk: (r) => r.ok });
 
@@ -347,6 +347,7 @@ Object.assign(UI, {
 
       this._invalidateCell(row, col);
       SFX.play('bush-rustle', 0.45);
+      this._shakeCell(row, col);
 
       this._spawnBurst(row, col, { colors: ['#7bbf4a', '#9bd45a', '#cfe89a'], count: 10, speed: 60, gravity: 200, dir: -Math.PI / 2, spread: Math.PI * 1.4 });
 
@@ -393,6 +394,7 @@ Object.assign(UI, {
       this._invalidateCell(row, col);
 
       SFX.play('bush-rustle', 0.45);
+      this._shakeCell(row, col);
       this._spawnBurst(row, col, { colors: def.colors, count: 12, speed: 70, gravity: 220, dir: -Math.PI / 2, spread: Math.PI * 1.4 });
 
     });
@@ -421,7 +423,8 @@ Object.assign(UI, {
 
       this._invalidateCell(row, col);
 
-      SFX.play('scythe-swish', 0.45);
+      SFX.play('bush-rustle', 0.45);
+      this._shakeCell(row, col);
       this._spawnBurst(row, col, { colors: ['#8a5a2b', '#a9763c', '#6b4423'], count: 14, speed: 80, gravity: 320 });
 
     });
@@ -442,6 +445,7 @@ Object.assign(UI, {
 
       this._invalidateCell(row, col);
       SFX.play('bush-rustle', 0.45);
+      this._shakeCell(row, col);
 
       this._spawnBurst(row, col, { colors: ['#8a5a2b', '#a9763c', '#6b4423'], count: 12, speed: 75, gravity: 300 });
 
@@ -469,10 +473,8 @@ Object.assign(UI, {
 
       this._invalidateCell(row, col);
 
-      SFX.play('axe-chop', 0.45);
+      SFX.play('tree-fall', 0.45);
       this._spawnBurst(row, col, { colors: ['#6b4a2b', '#8a5a2b', '#3d6b2a', '#5a8a3a'], count: 22, speed: 130, gravity: 340, spread: Math.PI * 2 });
-
-      this._shakeIt(4, 300);
 
     }, { isOk: (r) => r.ok });
 
@@ -509,6 +511,7 @@ Object.assign(UI, {
       this._invalidateCell(row, col);
 
       SFX.play('bush-rustle', 0.45);
+      this._shakeCell(row, col);
       this._spawnBurst(row, col, { colors: ['#3d6b2a', '#5a8a3a', '#8a5a2b'], count: 10, speed: 55, gravity: 240 });
 
     }, { isOk: (r) => r.ok });
@@ -558,7 +561,7 @@ Object.assign(UI, {
 
     const tool = Player.selectedTool;
 
-
+    if (!tool) { this.showStatus('请先在快捷栏选择工具或种子', 1200); return; }
 
     // ── 树场场景：只处理砍树（斧头），其余工具无意义，统一拦截 ──
 
@@ -603,6 +606,7 @@ Object.assign(UI, {
           () => this._waterEffect(row, col),
 
           (res) => this._waterDone(res));
+          this._startCellTrickle(row, col, { colors: ['#6bb6ff', '#9fd4ff', '#bfe8ff'], shape: 'rect', count: 10, speed: 70, gravity: 320, dir: -Math.PI / 2, spread: Math.PI * 1.3 });
 
         return;
 
@@ -641,6 +645,8 @@ Object.assign(UI, {
             () => this._plantEffect(row, col, seedId, seedName, plantCost),
 
             (res) => this._plantDone(res, seedName));
+            const _bhc = ((DATA.CROPS[seedId] && DATA.CROPS[seedId].color) || '#FFD86B'); const _brgb = this._hexToRgb(_bhc); const _bb = 'rgb(' + _brgb.r + ',' + _brgb.g + ',' + _brgb.b + ')';
+            this._startCellTrickle(row, col, { colors: [_bb, this._shade(_bb, 30), this._shade(_bb, -30)], count: 12, speed: 75, gravity: 280 });
 
         } else if (tool === 'axe') {
           // B5：主农场没有树，斧头点地不再静默——提示去树场
@@ -678,6 +684,7 @@ Object.assign(UI, {
         () => this._harvestEffect(row, col),
 
         (res) => this._harvestDone(res));
+        this._startCellTrickle(row, col, { colors: ['#9bd45a', '#c6e87a', '#e8f0a0', (DATA.CROPS[cell.crop] && DATA.CROPS[cell.crop].color) || '#FFD86B'], count: 16, speed: 95, gravity: 260 });
 
       return;
 
@@ -700,6 +707,7 @@ Object.assign(UI, {
         () => this._clearFlowerEffect(row, col),
 
         (res) => this._clearFlowerDone(res, fstate)); // fstate=清除前捕获的花种，用于提示图标/名字
+        this._startCellTrickle(row, col, { colors: this._flowerDef(fstate).colors, count: 12, speed: 70, gravity: 220, dir: -Math.PI / 2, spread: Math.PI * 1.4 });
 
       return;
 
@@ -713,7 +721,8 @@ Object.assign(UI, {
 
         () => this._clearGrassEffect(row, col),
 
-        (res) => this._clearGrassDone(res, gstate));
+        (res) => this._clearGrassDone(res, gstate), undefined, [row, col]);
+        this._startCellTrickle(row, col, { colors: ['#7bbf4a', '#9bd45a', '#cfe89a'], count: 10, speed: 60, gravity: 200, dir: -Math.PI / 2, spread: Math.PI * 1.4 });
 
       return;
 
@@ -731,7 +740,8 @@ Object.assign(UI, {
 
         () => this._tillEffect(row, col),
 
-        (res) => this._tillDone(res, cell));
+        (res) => this._tillDone(res, cell), undefined, [row, col]);
+        this._startCellTrickle(row, col, { colors: ['#8a5a2b', '#a9763c', '#6b4423'], count: 14, speed: 80, gravity: 320 });
 
       return;
 
@@ -743,7 +753,8 @@ Object.assign(UI, {
 
         () => this._toDirtEffect(row, col),
 
-        (res) => this._toDirtDone(res, cell));
+        (res) => this._toDirtDone(res, cell), undefined, [row, col]);
+        this._startCellTrickle(row, col, { colors: ['#8a5a2b', '#a9763c', '#6b4423'], count: 12, speed: 75, gravity: 300 });
 
   },
 
@@ -770,6 +781,7 @@ Object.assign(UI, {
       () => this._chopEffect(row, col, tree, src),
 
       (res) => this._chopDone(res));
+      this._startCellTrickle(row, col, { colors: ['#6b4a2b', '#8a5a2b', '#3d6b2a', '#5a8a3a'], count: 22, speed: 130, gravity: 340, spread: Math.PI * 2 });
 
   },
 
@@ -847,6 +859,7 @@ Object.assign(UI, {
           () => this._plantSaplingEffect(row, col),
 
           (res) => this._plantSaplingDone(res));
+          this._startCellTrickle(row, col, { colors: ['#3d6b2a', '#5a8a3a', '#8a5a2b'], count: 10, speed: 55, gravity: 240 });
 
       }
 
@@ -900,6 +913,7 @@ Object.assign(UI, {
             this.showStatus('拾得 ' + TreeFarm._lastGrassDrop + ' 小麦种子', 800);
           }
         });
+      this._startCellTrickle(row, col, { colors: ['#7bbf4a', '#9bd45a', '#cfe89a'], count: 10, speed: 60, gravity: 200, dir: -Math.PI / 2, spread: Math.PI * 1.4 });
 
       return;
 
@@ -918,6 +932,7 @@ Object.assign(UI, {
       () => this._tfTillEffect(row, col),
 
       (res) => this._tfTillDone(res));
+      this._startCellTrickle(row, col, { colors: ['#6b4a2b', '#8a5a2b', '#3d6b2a'], count: 12, speed: 75, gravity: 300 });
 
   },
 
@@ -929,6 +944,7 @@ Object.assign(UI, {
 
     return this._actionEffect(row, col, DATA.TOOL_COST.hoe, (r, c) => TreeFarm.clearGrass(r, c), () => {
       SFX.play('bush-rustle', 0.45);
+      this._shakeCell(row, col);
 
       this._invalidateCell(row, col);
 
@@ -946,6 +962,8 @@ Object.assign(UI, {
 
     return this._actionEffect(row, col, DATA.TOOL_COST.hoe, (r, c) => TreeFarm.till(r, c), () => {
 
+      SFX.play('bush-rustle', 0.45);
+      this._shakeCell(row, col);
       this._invalidateCell(row, col);
 
       this._spawnBurst(row, col, { colors: ['#6b4a2b', '#8a5a2b', '#3d6b2a'], count: 12, speed: 75, gravity: 300 });
@@ -976,7 +994,9 @@ Object.assign(UI, {
 
    *  设计点：被操作的对象（作物/树/地块）在进度条 80% 时才真正变化，而非点击瞬间。 */
 
-  _startBusy(label, iconKey, onEffect, onDone) {
+  _startBusy(label, iconKey, onEffect, onDone, sustainMag, sustainCell) {
+
+    if (this._shake) this._shake.release();   // 防御残留
 
     const BUSY_ICONS = {
 
@@ -1001,6 +1021,9 @@ Object.assign(UI, {
     const EFFECT_AT = 0.8; // 进度条到 80% 才真正改变被操作的对象
 
     this._busy = true;
+
+    if (sustainMag && this._shake) this._shake.sustain(sustainMag);
+    if (sustainCell) this._shakeCell(sustainCell[0], sustainCell[1], true);
 
     this._busyEffectResult = null;
 
@@ -1066,9 +1089,41 @@ Object.assign(UI, {
 
   /** 收尾“正在 X 中”状态：解锁输入 + 隐藏指示器 */
 
+  /** 目标格持续滴落粒子：动作进度条期间每 TRICKLE_MS 落一撮（量=结束爆发 count/3，其余参数复用结束爆发），_finishBusy/切场停。
+   *  单实例防重入：重复调用先清旧 timer。 */
+  _startCellTrickle(row, col, burstOpts) {
+
+    if (this._cellTrickle) { clearInterval(this._cellTrickle.timer); this._cellTrickle = null; }
+
+    const TRICKLE_MS = 400;                                        // 滴落节奏：dream 嫌密/嫌稀只改这一行
+
+    const doTick = () => {
+
+      this._needsRender = true;
+
+      this._spawnBurst(row, col, { ...burstOpts, count: Math.max(1, Math.ceil((burstOpts.count || 12) / 3)) });
+
+    };
+
+    doTick();                                                        // 首拍立即落一撮
+
+    this._cellTrickle = { timer: setInterval(doTick, TRICKLE_MS) };
+
+  },
+
+  _stopCellTrickle() {
+
+    if (this._cellTrickle) { clearInterval(this._cellTrickle.timer); this._cellTrickle = null; }
+
+  },
+
   _finishBusy() {
 
     this._busy = false;
+
+    this._releaseSustainedShakes();
+    this._stopCellTrickle();
+    if (this._shake) this._shake.release();
 
     const ind = document.getElementById('busy-indicator');
 

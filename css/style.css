@@ -1,5 +1,5 @@
 /* ============================
-   星露谷风牧场 · 样式
+   Terraform · 像素农场 · 样式
    ============================ */
 * {
   margin: 0; padding: 0;
@@ -288,7 +288,9 @@ body {
 }
 /* 0.8.31：设置弹窗卡片——大框.png 等比放大铺满（340px），调试开关+5 下拉收拢在内 */
 .settings-card {
-  width: 340px;
+  width: 507px;
+  height: 507px;
+  overflow-y: auto;
   position: relative;   /* 0.8.36：右上角关闭叉定位锚 */
   box-sizing: border-box;
   background-color: #6b4a2a;
@@ -321,9 +323,26 @@ body {
   flex-direction: column;
   gap: 3px;
 }
+/* 0.10.64：4 调试下拉 2×2 网格（.select-grid）+ 深灰像素风（原白底原生 select 丑且与像素卡面不搭；字号加大；color-scheme:dark 让展开列表也深色） */
+.select-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+  align-self: stretch;
+  justify-items: center;   /* 0.10.65：4 下拉缩窄居中，对齐上方 .tool-grid 按钮的窄条宽度（按钮 54~84px，下拉原 width:100% 拉满整列 226px 显得过大） */
+}
 #settings-panel select {
-  width: 140px;          /* 0.8.33：调试下拉贴内容定宽（原 width:100% 撑满卡片≈300px，几个字也拉成一条） */
-  align-self: center;    /* 卡片内居中竖排，不再顶满整宽 */
+  width: 92px;             /* 0.10.65：从 width:100%（拉满 226px）缩到 92px 固定窄条，与上方 .tool-grid 按钮的紧凑宽度（54~84px）观感对齐；.select-grid 加 justify-items:center 居中放置 */
+  max-width: 92px;
+  background: #1c1c22;
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 6px 8px;
+  font-size: 15px;
+  font-family: 'Silkscreen', 'Microsoft YaHei', sans-serif;
+  color-scheme: dark;
+  align-self: stretch;
 }
 
 /* 0.9.6：设置卡片「一键全部完成」勾选行——与 5 下拉/调试开关同几何（140px 居中），
@@ -359,7 +378,11 @@ body {
 }
 /* 0.8.36：设置卡片右上角关闭叉（Cancel.png=MC 取消图标，红色方底黑叉，1024×1024 透明底；
    取代 0.8.35 卡片底部「关闭」文字行。id 规则压过 .settings-card .tool-btn 的拉伸/半透明底，绝对定位脱离 flex 流。 */
-#btn-close-settings {
+#settings-disclaimer { align-self: stretch; margin-top: 10px; max-height: 170px; overflow-y: auto; padding: 8px 10px; border: 1px solid rgba(255,255,255,.15); border-radius: 4px; background: rgba(0,0,0,.25); font-family: 'Silkscreen','Microsoft YaHei','PingFang SC',sans-serif; font-size: 11px; color: #c4c4c4; line-height: 1.6; text-align: left; }
+#settings-disclaimer .disclaimer-title { font-size: 12px; color: #ffffff; margin-bottom: 6px; font-weight: bold; }
+#settings-disclaimer .disclaimer-sec { margin-bottom: 8px; }
+#settings-disclaimer b { color: #e0c060; }
+#btn-close-settings, #btn-close-sound, #btn-close-about {
   position: absolute;
   top: 10px;
   right: 10px;
@@ -372,11 +395,40 @@ body {
   image-rendering: pixelated;
   opacity: .95;
 }
+/* 0.10.61：声音/关于 独立全屏弹层（大框卡由 .settings-card 提供；fixed 全屏遮罩 + z10002 盖 settings 9990/标题屏 9999） */
+#sound-panel, #about-panel {
+  position: fixed;
+  inset: 0;
+  z-index: 10002;
+  display: none;
+  background: rgba(6, 10, 20, .55);
+  align-items: center; justify-content: center;
+}
+/* 0.10.62：声音/关于 卡对齐存档槽 280×280 小方框（big_frame 仍 100% 100% 铺满；.settings-card 本体 507 不动） */
+#sound-panel .settings-card, #about-panel .settings-card {
+  width: 280px;
+  height: 280px;
+  padding: 54px;
+}
 /* 0.8.36：「调试」开关行窄到 140px 居中，与 5 下拉同宽对齐（原 .settings-card .tool-btn align-self:stretch 满宽） */
-#btn-inv-debug {
+#btn-inv-debug, #btn-save, #btn-sound, #btn-about {
   align-self: center;
-  width: 140px;
-  min-width: 0;
+  width: auto;
+  min-width: 120px;
+  padding: 6px 12px;
+}
+/* 0.10.63：4 工具钮 2×2 网格（横向用空间、纵向撑开不贴顶）；文字提亮加大 */
+.tool-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+  margin-top: 8px;
+  align-self: stretch;
+  justify-items: center;
+}
+.tool-grid .tool-name {
+  color: #ffffff;
+  font-size: 15px;
 }
 
 /* 调试 cluster 内下拉统一外观（跳季/倍速/天气三框共用；原 #season-jump 与 #time-scale 两份重复块已合并，顺带给 #weather-jump 补上） */
@@ -675,6 +727,8 @@ body {
   image-rendering: pixelated;
   image-rendering: -moz-crisp-edges;
   pointer-events: none;
+  position: relative;
+  z-index: 6;
 }
 .inv-slot .inv-count {
   position: absolute;
@@ -1028,6 +1082,7 @@ body {
 
 /* 连线绘制：stroke-dashoffset 从 pathLength(=100)→0，按 --i 错峰，呈现「自己画出来」的效果 */
 .q-link { stroke-dasharray: 100; stroke-dashoffset: 100; animation: qdraw .6s cubic-bezier(0.16,1,0.3,1) both; animation-delay: calc(var(--i, 0) * 55ms); }
+.q-link.qno, .qno path { animation: none; stroke-dasharray: none; stroke-dashoffset: 0; }
 @keyframes qdraw { to { stroke-dashoffset: 0; } }
 /* 节点 hover：轻微放大 + 提亮（与进场动画不冲突，.qenter 已移除） */
 .quest-frame { transition: transform .16s cubic-bezier(0.16,1,0.3,1), filter .16s ease; }
@@ -1388,10 +1443,11 @@ body {
   cursor: pointer;
 }
 #credits-close:hover { background-color: rgba(10, 15, 44, .85); }
-/* 0.7.1：标题右上角「鸣谢名单」小按钮（原在按钮列的全长 mc-btn，移到右上角做小按钮；main.js 按 id 绑定不变） */
-#btn-credits {
+/* 0.7.1：标题右上角小按钮（main.js 按 id 绑定不变） */
+#btn-title-settings {
   position: absolute; top: 8px; right: 8px; z-index: 11;
   padding: 4px 10px;
+  display: flex; align-items: center; gap: 4px;
   font-family: 'Silkscreen', sans-serif;
   font-size: 13px; font-weight: bold; color: #fff;
   background: rgba(126, 126, 126, .85);
@@ -1399,6 +1455,14 @@ body {
   border-top-color: #c4c4c4; border-left-color: #c4c4c4;
   border-bottom-color: #3a3a3a; border-right-color: #3a3a3a;
   image-rendering: pixelated; cursor: pointer; letter-spacing: 1px;
+}
+/* 0.10.61：标题屏「设置」按钮齿轮（settings_icon 运行时注入，20px 像素化） */
+#btn-title-settings .tool-icon {
+  width: 20px;
+  height: 20px;
+  image-rendering: pixelated;
+  /* 0.10.67：2px 黑描边（跟按钮 2px 黑边+斜面语言一致，非光晕；灰底上让齿轮看得清） */
+  box-shadow: 0 0 0 2px rgba(0,0,0,.85);
 }
 #credits-body {
   position: relative; z-index: 1;
@@ -1635,6 +1699,7 @@ body {
   image-rendering: pixelated;
   image-rendering: -moz-crisp-edges;
   pointer-events: none;
+  z-index: 6;
   transition: transform 0.1s;
 }
 #bottom-hotbar .hotbar-cell:hover .item-icon {

@@ -24,7 +24,6 @@
  *   - _newWindStreak
  *   - _updateWind
  *   - _drawWind
- *   - _toggleRain
  *
  */
 
@@ -328,7 +327,7 @@ const _weatherMethods = {
 
 
 
-  /** 停止下雨：回到晴天空档并重置下次下雨倒计时（_updateWeather 与 _toggleRain 共用，消除重复的 clear + 重设 target 逻辑） */
+  /** 停止下雨：回到晴天空档并重置下次下雨倒计时（_switchWeatherPhase L424 与 _setWeatherPhase L461 共用，消除重复的 clear + 重设 target 逻辑） */
 
 
   _clearWeather(now) {
@@ -354,7 +353,7 @@ const _weatherMethods = {
 
 
 
-  /** 开始下雨：切到雨天空档并重置下雨持续倒计时（_updateWeather 与 _toggleRain 共用，消除重复的 rain + 重设 target 逻辑） */
+  /** 开始下雨：切到雨天空档并重置下雨持续倒计时（经 _startRainAndWater 间接调用：_switchWeatherPhase L431/436 与 _setWeatherPhase L453） */
 
 
   _startRain(now) {
@@ -391,7 +390,7 @@ const _weatherMethods = {
 
 
 
-  /** 开始下雨并立刻浇灌主农场所有已耕地（_updateWeather 与 _toggleRain 的 else 分支共用，消除重复的 start+water 两行）。
+  /** 开始下雨并立刻浇灌主农场所有已耕地（_switchWeatherPhase L431/436 与 _setWeatherPhase L453 调用）。
 
    *  冬天是雪不是雨 → 不浇灌耕地（雪被地面接住，不会让地变湿）。 */
 
@@ -406,16 +405,17 @@ const _weatherMethods = {
 
 
 
-  /** 同步下雨标志：把 this.isRaining 与当前天气阶段对齐（_updateWeather 与 _toggleRain 共用，消除重复的同步赋值） */
+  /** 同步下雨标志：把 this.isRaining 与当前天气阶段对齐（_switchWeatherPhase L441 / _setWeatherPhase L465 / L483 三处调用） */
 
 
   _syncIsRaining() {
 
     this.isRaining = (this._weatherPhase === 'rain');
+    this._needsRender = true;   // 0.10.22：天气切阶段必破静默门，否则 isRaining 在静默期最长过期 2~10 游戏天（雪停后积雪/树霜续长的 H 级根因）
 
   },
 
-  /** 切换天气阶段：当前为雨则转晴、否则转雨（_updateWeather 与 _toggleRain 共用，消除重复的 if/else 派发 + 同步） */
+  /** 切换天气阶段：当前为雨/风则转晴天空档，否则按季节概率派发雨/风/延长晴天（_updateWeather L238 空档到期调用） */
 
 
   _switchWeatherPhase(now) {
@@ -443,7 +443,7 @@ const _weatherMethods = {
 
   },
 
-  /** 调试用：设指定天气阶段（clear/rain/wind）并重置该阶段倒计时，行为与 R 键 _toggleRain 同一套底层逻辑。
+  /** 调试用：设指定天气阶段（clear/rain/wind）并重置该阶段倒计时（仅 main.js L243 调试下拉 UI._setWeatherPhase(v) 一处调用）。
    *  与 _switchWeatherPhase 对称：那是 toggle（雨→晴/晴→雨），本方法是直接设值。 */
   _setWeatherPhase(phase) {
 
@@ -605,19 +605,6 @@ const _weatherMethods = {
 
     ctx.globalAlpha = 1;   // 还原整体淡出乘数，不泄漏到雨/雪精灵
     ctx.imageSmoothingEnabled = true;   // 恢复，后续雨/雪精灵不被影响
-
-  },
-
-
-
-  /** R 键：手动切换当前天气（同时重置该阶段倒计时，避免立刻被自动切换翻回） */
-
-
-  _toggleRain() {
-
-    const now = this._totalGameHours();
-
-    this._switchWeatherPhase(now);
 
   },
 

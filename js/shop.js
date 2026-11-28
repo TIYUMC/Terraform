@@ -402,7 +402,7 @@ UI._drawShopOverlay = function() {
       if (Math.abs(ar - 1) > 0.06) { w = size * ar; h = size; }
     }
     const wrap = document.createElement('div');
-    wrap.className = 'shop-item is-draggable';
+    wrap.className = 'shop-item is-draggable is-gbk';   // is-gbk=G 块标记：全帧重建前可定向清空，防 H4 DOM 累积（C 块无此标记）
     wrap.setAttribute('data-slot-row', 'backpack');
     wrap.setAttribute('draggable', 'true');
     wrap.addEventListener('dragstart', (e) => {
@@ -466,7 +466,7 @@ UI._drawShopOverlay = function() {
     const rx = shopX + listX0 * S, ryc = shopY + ry * S;
     const rw = (listX1 - listX0) * S, rh = ROW_H * S;
     // 每行都用模板框填满整行，兼作行底与选择框：
-    //   普通行 -> blank_row_frame（浅灰星露谷框）
+    //   普通行 -> blank_row_frame（浅灰框）
     //   选中行 -> row_frame_sel（用户新增的深色高亮框），突出当前项
     // 尺寸严格等于「行矩形内缩 1 纹理px」，不再超出行高，行与行之间互不压盖。
     const frameKey = selected ? 'row_frame_sel' : 'blank_row_frame';
@@ -479,7 +479,7 @@ UI._drawShopOverlay = function() {
     // 输入/输出槽保持原物品图标（输入槽不替换成叉叉）
     // 左侧列表行统一用「输入 → (附加材料) → 输出」配方排版，并对齐到固定栅格：
     //   x=18 输入 / x=42 附加材料 / x=66 输出（买/卖行只有输入+输出，中间无附加材料）
-    //   两图标之间用 crafting_arrow 小箭头连接，与星露谷合成界面同款，整列左右对齐。
+    //   两图标之间用 crafting_arrow 小箭头连接，配方排版风格统一，整列左右对齐。
     const ARROW_TS = 9;
     if (t.kind === 'buy') {
       createItem(t.input.key, 18, cyc, 13, def.seedCost);
@@ -594,10 +594,11 @@ UI._drawShopOverlay = function() {
           const cur = this._trades.find(z => z.id === this._shopSel);
           if (!cur) return;
           // 卖出行的背包作物图标(key=assetHarvest)常与行内显示图标(key=shopSellIcon)不同，
-          // 因此按 cropId 解析可接受的拖入 key，避免「物品不匹配」误判。
+          // 且 H 快捷栏拖源发的是 cropId(如 'wheat')而非素材键('小麦')，
+          // 因此卖行按 [cropId, assetHarvest, shopSellIcon] 解析可接受的拖入 key，避免「物品不匹配」误判（0.10.26）。
           const curDef = DATA.CROPS[cur.cropId];
           const acceptKeys = cur.kind === 'sell'
-            ? [curDef.assetHarvest, curDef.shopSellIcon].filter(Boolean)
+            ? [cur.cropId, curDef.assetHarvest, curDef.shopSellIcon].filter(Boolean)
             : [cur.input.key];
           if (acceptKeys.includes(key)) {
             this._shopDroppedId = cur.id;
@@ -721,6 +722,9 @@ UI._drawShopOverlay = function() {
     }
   }
   // 重建背包DOM
+  // H4 修复：G 块全帧重画前只清自己上帧加的背包 DOM（.is-gbk 标记），防 hover/重渲每帧 append 累积导致金锭等双显/叠层
+  if (hasShopIcons && shopIcons.querySelectorAll) shopIcons.querySelectorAll('.shop-item.is-gbk').forEach(function (el) { el.parentNode.removeChild(el); });
+
   for (let i = 0; i < 36 && i < items.length; i++) {
     if (!items[i].count) continue;   // 占位格：网格索引 i 已占住（位置保留），但不画图标
     const c = i % 9, r = Math.floor(i / 9);
@@ -755,9 +759,11 @@ UI._drawShopOverlay = function() {
       count = slot.count || 1;
     } else if (slot.kind === 'stack') {
       // 作物堆叠进快捷栏后 H 块也要画它；卖作物拖拽源必须发 cropId（与 G 块售卖语义一致）
-      key = slot.key || slot.id;
-      count = slot.count || 1;
       cropId = String(slot.stackId || '').indexOf('crop:') === 0 ? slot.stackId.slice(5) : null;
+      // 0.10.32：key 从 slot.key/slot.id 回落 DATA.CROPS[cropId].assetHarvest，老身份缺 key 也能解出「小麦」（防旧 invSlots 未重建残留）
+      key = slot.key || slot.id || (cropId && DATA.CROPS[cropId] ? DATA.CROPS[cropId].assetHarvest : '');
+      // 0.10.30：crop 堆叠 count 取实时聚合(_stackCountFromAgg → Player.inventory[cropId])，卖光归 0 时格自动不画图标、留占位(与 G 块「0 不画」语义统一)；非 crop 堆叠保持原取数路径
+      count = cropId ? ((typeof Player !== 'undefined' && Player._stackCountFromAgg) ? (Player._stackCountFromAgg('crop:' + cropId) || 0) : 0) : (slot.count || 1);
     }
     if (!key) continue;
     const tx = 115 + 18 * i;
@@ -806,11 +812,15 @@ UI._drawShopOverlay = function() {
     this._centerEl(wrap, c.x, c.y, w, h);
     wrap.style.width = Math.round(w) + 'px';
     wrap.style.height = Math.round(h) + 'px';
-    const img = document.createElement('img');
-    img.src = (typeof ASSETS !== 'undefined' && ASSETS.registry && ASSETS.registry[key]) ? ASSETS.registry[key] : '';
-    img.alt = key;
-    wrap.appendChild(img);
-    if (count != null && count !== '' && count !== 1) {
+    // 0.10.30：count 归 0 的作物格不画图标、只留占位 wrap（与 G 块 L670「0 不画、留占位格」语义统一），避免卖光后快捷栏残留幽灵小麦
+    if (count > 0) {
+      const img = document.createElement('img');
+      img.src = (typeof ASSETS !== 'undefined' && ASSETS.registry && ASSETS.registry[key]) ? ASSETS.registry[key] : '';
+      img.alt = key;
+      wrap.appendChild(img);
+    }
+    // 0.10.31：角标守卫收成 count>1 —— H 块此处 count 恒为 number，>1 即「非 0 且非 1」：卖光占位格不画「0」角标、单件格不画「1」角标，与 L384/G 块「1 不画、0 不画、>1 才画」语义全对齐
+    if (count > 1) {
       const badge = document.createElement('span');
       badge.className = 'shop-count';
       badge.textContent = (typeof count === 'number' && count > 9999) ? Math.round(count / 1000) + 'k' : count;

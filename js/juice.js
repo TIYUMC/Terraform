@@ -138,23 +138,21 @@
   };
 
   // ── 屏幕震动 ──
-  function Shake() { this.t = 0; this.dur = 0; this.mag = 0; }
+  function Shake() { this.t = 0; this.dur = 0; this.mag = 0; this.sustainMag = 0; }
   Shake.prototype.add = function (mag, dur) {
     mag = mag || 4; dur = dur || 220;
     if (mag >= this.mag || this.t <= 0) this.mag = mag;
     this.dur = Math.max(this.dur, dur);
     this.t = Math.max(this.t, dur);
   };
+  Shake.prototype.sustain = function (mag) { this.sustainMag = mag || 0; };
+  Shake.prototype.release = function () { this.sustainMag = 0; };
   Shake.prototype.offset = function () {
-    if (this.t <= 0) return { x: 0, y: 0 };
-    const k = this.t / this.dur, m = this.mag * k;            // 随剩余时间衰减
-    const elapsed = (this.dur - this.t) / 1000;               // 自触发起的秒数
-    const ph = elapsed * 34 * Math.PI * 2;                    // 平滑振荡（Hz），替代逐帧白噪声
-    // 整像素对齐：像素画平移整数像素才清晰，避免亚像素抖动导致的"画质粗糙/发毛"
-    return {
-      x: Math.round(Math.sin(ph) * m),
-      y: Math.round(Math.sin(ph * 1.27 + 1.3) * m),
-    };
+    const impulse = this.t > 0 ? this.mag * (this.t / this.dur) : 0;
+    const mag = Math.max(impulse, this.sustainMag || 0);
+    if (mag <= 0) return { x: 0, y: 0 };
+    const ph = performance.now() / 1000 * 34 * Math.PI * 2;
+    return { x: Math.round(Math.sin(ph) * mag), y: Math.round(Math.sin(ph * 1.27 + 1.3) * mag) };
   };
   Shake.prototype.update = function (dt) { if (this.t > 0) { this.t -= dt; if (this.t < 0) this.t = 0; } };
 

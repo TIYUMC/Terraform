@@ -8,3 +8,9 @@ Thumbs.db
 server.log
 *.log
 _probe_sapling_outline.html
+
+# 0.10.49~ 擅自落刀残留（11-20 21:22 dream 拍 A 收口；只忽略垃圾，不忽略 assets-audio.js）
+*.br
+_*.txt
+js/assets.js.bak_delete
+EATHER,+40p

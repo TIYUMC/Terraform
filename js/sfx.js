@@ -45,7 +45,7 @@ const SFX = {
     if (window.__ASSETS_AUDIO) return Promise.resolve();
     return new Promise((resolve, reject) => {
       const s = document.createElement('script');
-      s.src = 'js/assets-audio.js?v=0.10.54';
+      s.src = 'js/assets-audio.js?v=0.11.0';
       s.onload = () => resolve(window.__ASSETS_AUDIO);
       s.onerror = () => reject(new Error('assets-audio.js load failed'));
       document.head.appendChild(s);
